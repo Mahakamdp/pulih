@@ -276,13 +276,42 @@ class Api:
         self._emit("sandi_result", {"found": found, "tried": n, "desc": tg.desc})
 
 
+def _fatal(message):
+    # console=False di build Windows berarti tidak ada jendela konsol yang
+    # menampilkan traceback - tanpa ini, galat saat startup (mis. WebView2
+    # Runtime belum terpasang) akan terlihat seperti aplikasi diam-diam gagal
+    # tanpa pesan apa pun. Tulis juga ke log file supaya bisa dilacak.
+    try:
+        log_dir = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Pulih")
+        os.makedirs(log_dir, exist_ok=True)
+        with open(os.path.join(log_dir, "crash.log"), "a", encoding="utf-8") as f:
+            f.write(message + "\n\n")
+    except Exception:
+        pass
+    if sys.platform == "win32":
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(0, message, "Pulih gagal dijalankan", 0x10)  # MB_ICONERROR
+    else:
+        print(message, file=sys.stderr)
+
+
 def main():
-    api = Api()
-    window = webview.create_window(
-        "Pulih — Recovery Data & Password", url=os.path.join(APP_DIR, "assets", "index.html"),
-        js_api=api, width=1180, height=760, min_size=(900, 600), background_color="#F5F3FB")
-    api.window = window
-    webview.start(debug=os.environ.get("PULIH_DEBUG") == "1")
+    try:
+        api = Api()
+        window = webview.create_window(
+            "Pulih — Recovery Data & Password", url=os.path.join(APP_DIR, "assets", "index.html"),
+            js_api=api, width=1180, height=760, min_size=(900, 600), background_color="#F5F3FB")
+        api.window = window
+        webview.start(debug=os.environ.get("PULIH_DEBUG") == "1")
+    except Exception:
+        _fatal(
+            "Pulih tidak bisa menampilkan jendelanya.\n\n"
+            "Penyebab tersering: Microsoft Edge WebView2 Runtime belum terpasang "
+            "di komputer ini. Unduh gratis dari Microsoft:\n"
+            "https://developer.microsoft.com/microsoft-edge/webview2/\n\n"
+            "Rincian teknis:\n" + traceback.format_exc()
+        )
+        raise
 
 
 if __name__ == "__main__":

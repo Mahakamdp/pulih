@@ -43,6 +43,18 @@ dibangun di lingkungan Windows asli, bukan cross-compile.
 Untuk memakainya: buat repo GitHub baru, push folder ini ke sana, lalu beri
 tag (`git tag v0.4.0 && git push --tags`) atau jalankan workflow-nya manual.
 
+## Prasyarat di komputer pengguna
+
+Pulih (lewat pywebview) menampilkan antarmukanya memakai **Microsoft Edge
+WebView2 Runtime** - komponen native dari Microsoft, bukan Chrome/Edge itu
+sendiri. Ini biasanya sudah bawaan di Windows 11 dan ter-update otomatis
+lewat Edge di kebanyakan Windows 10, tapi bisa saja tidak ada di instalasi
+Windows yang baru/dibersihkan (misalnya Windows 10 LTSC/Server inti). Kalau
+tidak ada, Pulih akan menampilkan pesan galat yang jelas saat dijalankan
+(bukan diam-diam gagal), dan installer-nya juga memberi peringatan serupa
+di akhir pemasangan jika runtime ini tidak terdeteksi. Unduh gratis di:
+https://developer.microsoft.com/microsoft-edge/webview2/
+
 ## Catatan
 
 - Build pakai mode PyInstaller "onedir" (folder), bukan "onefile" tunggal -

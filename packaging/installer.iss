@@ -6,7 +6,7 @@
 ; Unduh Inno Setup: https://jrsoftware.org/isinfo.php
 
 #define MyAppName "Pulih"
-#define MyAppVersion "0.4.0"
+#define MyAppVersion "0.4.1"
 #define MyAppPublisher "Pulih"
 #define MyAppExeName "Pulih.exe"
 
@@ -45,3 +45,34 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Jalankan {#MyAppName} sekarang"; Flags: nowait postinstall skipifsilent
+
+[Code]
+// Pulih (lewat pywebview) memakai mesin tampilan Microsoft Edge WebView2.
+// DLL managed-nya sudah ikut terpasang di atas, tapi WebView2 Runtime (komponen
+// native evergreen dari Microsoft) harus sudah ada di sistem - ini biasanya
+// bawaan Windows 11 dan ter-update lewat Edge di Windows 10, tapi tidak selalu
+// ada di instalasi yang baru/dibersihkan (mis. Windows 10 LTSC). Kita hanya
+// memeriksa dan memberi tahu, tidak memasang apa pun secara diam-diam, supaya
+// pengguna tahu persis apa yang terjadi di komputernya.
+function WebView2RuntimeInstalled(): Boolean;
+var
+  Ver: String;
+begin
+  Result :=
+    RegQueryStringValue(HKLM64, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver)
+    or RegQueryStringValue(HKLM64, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver)
+    or RegQueryStringValue(HKCU, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Ver);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpReady) and not WebView2RuntimeInstalled() then
+  begin
+    MsgBox('Microsoft Edge WebView2 Runtime belum terdeteksi di komputer ini.' + #13#10 + #13#10 +
+      'Pulih memakainya untuk menampilkan antarmuka. Biasanya sudah tersedia bawaan ' +
+      'di Windows 11/Windows 10 terbaru, tapi jika tidak, unduh dulu (gratis, dari Microsoft) ' +
+      'di: https://developer.microsoft.com/microsoft-edge/webview2/' + #13#10 + #13#10 +
+      'Pemasangan Pulih akan tetap dilanjutkan; pesan ini hanya pengingat.',
+      mbInformation, MB_OK);
+  end;
+end;
