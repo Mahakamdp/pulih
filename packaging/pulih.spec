@@ -13,7 +13,9 @@ from pathlib import Path
 
 block_cipher = None
 
-ROOT = Path(__file__).resolve().parent.parent
+# PyInstaller exec()s this file without a module __file__; it injects
+# SPECPATH (directory containing this .spec) into the spec namespace instead.
+ROOT = Path(SPECPATH).resolve().parent
 GUI_ASSETS = ROOT / "gui" / "assets"
 
 a = Analysis(
