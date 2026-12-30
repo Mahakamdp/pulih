@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulih"
+version = "0.4.0"
+description = "Recovery data forensik dari image atau device, hanya-baca"
+requires-python = ">=3.11"
+dependencies = ["pytsk3", "pillow", "simplejpeg", "pikepdf", "av", "olefile", "pycryptodome", "cryptography", "argon2-cffi"]
+
+[project.optional-dependencies]
+ewf = ["libewf-python"]
+dev = ["pytest"]
+gui = ["pywebview"]
+
+[project.scripts]
+pulih = "pulih.cli:main"
+
+[tool.setuptools]
+packages = ["pulih", "pulih.sandi"]
