@@ -67,10 +67,8 @@ pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 exe = EXE(
     pyz,
     a.scripts,
-    a.binaries,
-    a.zipfiles,
-    a.datas,
     [],
+    exclude_binaries=True,
     name="Pulih",
     debug=False,
     bootloader_ignore_signals=False,
@@ -78,4 +76,14 @@ exe = EXE(
     upx=False,
     console=False,
     icon=str(ROOT / "packaging" / "pulih.ico") if (ROOT / "packaging" / "pulih.ico").exists() else None,
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.zipfiles,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="Pulih",
 )
