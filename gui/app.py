@@ -12,7 +12,8 @@ import webbrowser
 
 import webview
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if not getattr(sys, "frozen", False):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from pulih import __version__, fs, journal, report
 from pulih.carve import carve
@@ -24,7 +25,13 @@ from pulih.sandi import disk as sandi_disk
 from pulih.sandi import engine as sandi_engine
 from pulih.sandi.formats import FormatError, detect as sandi_detect, ntlm_target, open_file_target
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+if getattr(sys, "frozen", False):
+    # PyInstaller flattens the entry script to the bundle root, so __file__
+    # no longer reflects the source tree's gui/ subfolder. Bundled data
+    # (added as "gui/assets" in pulih.spec) lives under sys._MEIPASS/gui instead.
+    APP_DIR = os.path.join(sys._MEIPASS, "gui")
+else:
+    APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 class Api:
