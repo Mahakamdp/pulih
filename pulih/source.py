@@ -5,9 +5,15 @@ import hashlib
 import os
 import re
 import stat
+import sys
 import threading
 
 CHUNK = 4 * 1024 * 1024
+
+# \\.\PhysicalDriveN atau \\.\X: (Windows device path). Windows tidak punya
+# konsep block device di CRT stat(), jadi S_ISBLK selalu False di sana -
+# device terdeteksi lewat bentuk pathnya saja.
+_WIN_DEVICE_RE = re.compile(r"^\\\\\.\\")
 
 
 class SourceError(Exception):
@@ -17,7 +23,7 @@ class SourceError(Exception):
 class RawSource:
     """Satu file/device atau beberapa segmen (.001, .002, ...). Dibuka dengan O_RDONLY."""
 
-    def __init__(self, path, log=None):
+    def __init__(self, path, log=None, size_hint=None):
         self.path = path
         self.log = log or (lambda *a: None)
         self.bad = []  # (offset, panjang) yang gagal dibaca dan diisi nol
@@ -29,12 +35,21 @@ class RawSource:
         for p in self.files:
             fd = os.open(p, os.O_RDONLY | getattr(os, "O_BINARY", 0))
             st = os.fstat(fd)
-            if stat.S_ISBLK(st.st_mode):
+            win_device = sys.platform == "win32" and bool(_WIN_DEVICE_RE.match(p))
+            if stat.S_ISBLK(st.st_mode) or win_device:
                 self.is_device = True
             elif not stat.S_ISREG(st.st_mode):
                 os.close(fd)
                 raise SourceError(f"{p} bukan file image atau block device")
-            n = os.lseek(fd, 0, os.SEEK_END)
+            try:
+                n = os.lseek(fd, 0, os.SEEK_END)
+            except OSError:
+                n = 0
+            if not n and win_device and size_hint:
+                # SEEK_END gagal/mengembalikan 0 pada sebagian handle physical
+                # disk Windows (bukan error yang bisa dipakai os.lseek); pakai
+                # ukuran yang sudah diketahui lewat WMI (lihat pulih/devices.py).
+                n = int(size_hint)
             self._segs.append((self.size, n, fd))
             self.size += n
         if not self.size:
@@ -182,16 +197,20 @@ def _segments(path):
     return files
 
 
-def open_source(path, log=None):
-    if not os.path.exists(path):
-        raise SourceError(f"Sumber tidak ditemukan: {path}")
-    if os.path.isdir(path):
-        raise SourceError("Sumber harus berupa image atau device, bukan folder")
+def open_source(path, log=None, size_hint=None):
+    win_device = sys.platform == "win32" and bool(_WIN_DEVICE_RE.match(path))
+    if not win_device:
+        # os.path.exists()/isdir() memakai stat(), yang tidak bisa dipakai
+        # pada path device mentah Windows (\\.\PhysicalDriveN) - lewati untuk itu.
+        if not os.path.exists(path):
+            raise SourceError(f"Sumber tidak ditemukan: {path}")
+        if os.path.isdir(path):
+            raise SourceError("Sumber harus berupa image atau device, bukan folder")
     with open(path, "rb") as f:
         magic = f.read(8)
     if magic[:3] in (b"EVF", b"LVF") or magic[:4] == b"EVF2":
         return EwfSource(path, log)
-    return RawSource(path, log)
+    return RawSource(path, log, size_hint=size_hint)
 
 
 def hash_source(src, progress=None):

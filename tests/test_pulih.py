@@ -4,6 +4,7 @@ import io
 import json
 import os
 import random
+import re
 import shutil
 import sqlite3
 import struct
@@ -471,3 +472,53 @@ def test_report_command(tmp_path):
     os.remove(os.path.join(out, "laporan.html"))
     assert main(["report", str(out), "--no-thumbnails"]) == 0
     assert os.path.exists(os.path.join(out, "laporan.html"))
+
+
+def test_list_devices_returns_list_on_linux_or_empty():
+    """list_devices() tidak boleh pernah melempar, platform apa pun."""
+    from pulih import devices
+    result = devices.list_devices()
+    assert isinstance(result, list)
+    for d in result:
+        assert set(d) >= {"path", "model", "size", "interface", "removable"}
+
+
+def test_windows_device_path_classified_as_device(tmp_path, monkeypatch):
+    """Path gaya \\\\.\\PhysicalDriveN harus dikenali sebagai device walau
+    stat() tidak melaporkan S_ISBLK (CRT Windows tidak punya konsep itu).
+
+    Tidak ada device fisik asli di sandbox Linux ini, jadi os.open() untuk
+    path Windows itu dialihkan ke sebuah file biasa, supaya constructor
+    (termasuk _segments(), yang untuk path non-split mengembalikannya apa
+    adanya) benar-benar memproses path Windows yang sama, bukan tiruannya."""
+    import pulih.source as source_mod
+
+    fake = tmp_path / "fakedrive.bin"
+    fake.write_bytes(rnd.randbytes(4096))
+    win_path = r"\\.\PhysicalDrive7"
+    assert source_mod._segments(win_path) == [win_path]  # jalur non-split asli
+
+    real_open = os.open
+    monkeypatch.setattr(source_mod.sys, "platform", "win32")
+    monkeypatch.setattr(source_mod.os, "open",
+                         lambda p, *a, **k: real_open(str(fake) if p == win_path else p, *a, **k))
+    src = source_mod.RawSource(win_path)
+    assert src.is_device is True
+    assert src.kind == "device"
+    src.close()
+    assert not source_mod._WIN_DEVICE_RE.match("/dev/sdb")
+
+
+def test_size_hint_used_when_lseek_reports_zero(tmp_path, monkeypatch):
+    """Saat lseek gagal memberi ukuran pada device Windows, size_hint dari
+    WMI (lihat pulih/devices.py) harus dipakai supaya ukuran sumber tidak 0."""
+    import pulih.source as source_mod
+
+    fake = tmp_path / "fakedrive2.bin"
+    fake.write_bytes(b"")  # lseek SEEK_END akan memberi 0 untuk file kosong
+    monkeypatch.setattr(source_mod.sys, "platform", "win32")
+    monkeypatch.setattr(source_mod, "_WIN_DEVICE_RE", re.compile(".*"))  # anggap semua path = device
+    src = source_mod.RawSource(str(fake), size_hint=123456789)
+    assert src.size == 123456789
+    assert src.is_device is True
+    src.close()

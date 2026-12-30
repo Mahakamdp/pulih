@@ -5,7 +5,8 @@
   const subEl = document.getElementById("pageSub");
   const toast = document.getElementById("toast");
   let view = "recover";
-  let recoverState = { source: "", output: "", modes: new Set(["undelete", "carve"]) };
+  let recoverState = { source: "", output: "", modes: new Set(["undelete", "carve"]), deviceSizeHint: null };
+  let deviceTimer = null;
   let sandiState = { path: "", mode: "file", wordlist: "", masks: [""], tries: [""], leet: false, owner: false };
 
   function api() {
@@ -38,12 +39,51 @@
 
   function setView(v) {
     view = v;
+    if (deviceTimer) { clearInterval(deviceTimer); deviceTimer = null; }
     document.querySelectorAll(".navitem").forEach(el => el.classList.toggle("active", el.dataset.view === v));
     titleEl.textContent = TITLES[v][0];
     subEl.textContent = TITLES[v][1];
     if (v === "recover") renderRecover();
     else if (v === "sandi") renderSandi();
     else renderAbout();
+  }
+
+  function fmtSize(n) {
+    if (!n) return "?";
+    const units = ["B", "KB", "MB", "GB", "TB"];
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+    return n.toFixed(i ? 1 : 0) + " " + units[i];
+  }
+
+  async function refreshDevices() {
+    const list = document.getElementById("rDeviceList");
+    if (!list || !api() || !api().list_devices) return;
+    let devs = [];
+    try { devs = await api().list_devices(); } catch (e) { devs = []; }
+    if (!devs.length) {
+      list.innerHTML = `<div class="devempty">Tidak ada perangkat terdeteksi. Pastikan USB/HDD/SSD sudah tersambung, atau pilih image secara manual di bawah.</div>`;
+      return;
+    }
+    list.innerHTML = devs.map((d, i) => `
+      <div class="devrow${recoverState.source === d.path ? ' picked' : ''}" data-i="${i}">
+        <div class="devinfo">
+          <b>${d.model || "(tanpa nama)"}</b>
+          <span>${d.interface}${d.removable ? " · lepasan" : ""} · ${fmtSize(d.size)}</span>
+          <code>${d.path}</code>
+        </div>
+        <button class="btn-ghost btn-sm devpick" data-i="${i}">Pilih</button>
+      </div>`).join("");
+    list.querySelectorAll(".devpick").forEach(btn => {
+      btn.onclick = () => {
+        const d = devs[Number(btn.dataset.i)];
+        recoverState.source = d.path;
+        recoverState.deviceSizeHint = d.size || null;
+        document.getElementById("rSource").value = d.path;
+        refreshDevices();
+        document.getElementById("rStart").disabled = !(recoverState.source && recoverState.output && recoverState.modes.size);
+      };
+    });
   }
 
   function icon(path, cls) {
@@ -61,6 +101,12 @@
           <p>Pilih image forensik (.dd, .001, .E01) atau device, lalu Pulih akan membaca metadata filesystem dan mencari file dari isinya, tanpa mengubah sumber.</p>
         </div>
         ${icon('<path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 7v5l3 3"/>', '')}
+      </div>
+      <div class="card" style="margin-bottom:20px">
+        <h2><span class="badge-dot"></span>Perangkat terhubung
+          <button class="btn-ghost btn-sm" id="rRefreshDevices" style="float:right">Segarkan</button>
+        </h2>
+        <div id="rDeviceList" class="devlist"><div class="devempty">Memindai perangkat…</div></div>
       </div>
       <div class="grid">
         <div class="card">
@@ -130,8 +176,15 @@
     `;
     document.getElementById("rPickSource").onclick = async () => {
       const p = await api().pick_file();
-      if (p) { recoverState.source = p; document.getElementById("rSource").value = p; checkReady(); }
+      if (p) {
+        recoverState.source = p; recoverState.deviceSizeHint = null;
+        document.getElementById("rSource").value = p; checkReady();
+      }
     };
+    document.getElementById("rRefreshDevices").onclick = refreshDevices;
+    refreshDevices();
+    if (deviceTimer) clearInterval(deviceTimer);
+    deviceTimer = setInterval(refreshDevices, 2500);
     document.getElementById("rPickOutput").onclick = async () => {
       const p = await api().pick_save_folder();
       if (p) { recoverState.output = p; document.getElementById("rOutput").value = p; checkReady(); }
@@ -154,6 +207,7 @@
   async function startRecover() {
     const opts = {
       source: recoverState.source, output: recoverState.output,
+      device_size_hint: recoverState.deviceSizeHint,
       modes: Array.from(recoverState.modes),
       scope: document.getElementById("rScope").value,
       align: document.getElementById("rAlign").value,
@@ -167,6 +221,7 @@
     document.getElementById("rProgressCard").classList.add("show");
     document.getElementById("rLog").textContent = "";
     document.getElementById("rStart").disabled = true;
+    if (deviceTimer) { clearInterval(deviceTimer); deviceTimer = null; }
     const r = await api().start_recover(opts);
     if (!r.ok) { showToast(r.error); document.getElementById("rStart").disabled = false; return; }
   }
@@ -197,6 +252,10 @@
     }
     if (name === "done" && !document.getElementById("rResultCard").style.display) {
       document.getElementById("rStart").disabled = false;
+    }
+    if (name === "done" && view === "recover" && !deviceTimer) {
+      refreshDevices();
+      deviceTimer = setInterval(refreshDevices, 2500);
     }
   }
 

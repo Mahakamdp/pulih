@@ -15,7 +15,7 @@ import webview
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from pulih import __version__, fs, journal, report
+from pulih import __version__, devices, fs, journal, report
 from pulih.carve import carve
 from pulih.case import Case, safe_name
 from pulih.check import Checker
@@ -80,6 +80,9 @@ class Api:
     def version(self):
         return __version__
 
+    def list_devices(self):
+        return devices.list_devices()
+
     def cancel(self):
         self._cancel.set()
         return True
@@ -115,7 +118,8 @@ class Api:
         no_hash = bool(opts.get("no_source_hash"))
 
         self._emit("log", {"text": f"Membuka sumber: {source}"})
-        src = open_source(source, lambda m, *_: self._emit("log", {"text": m}))
+        src = open_source(source, lambda m, *_: self._emit("log", {"text": m}),
+                           size_hint=opts.get("device_size_hint"))
 
         class _A:
             pass

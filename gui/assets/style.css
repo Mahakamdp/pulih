@@ -125,3 +125,15 @@ button{font:inherit;cursor:pointer;border:none;border-radius:12px}
 .hero h2{margin:0 0 6px;font-size:20px}
 .hero p{margin:0;opacity:.9;font-size:13.5px;max-width:520px}
 .hero svg{width:56px;height:56px;opacity:.9;flex:none}
+
+.devlist{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.devempty{color:var(--sub);font-size:13px;padding:10px 2px}
+.devrow{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:#FAF8FF;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;
+}
+.devrow.picked{border-color:var(--violet);background:#F1ECFC}
+.devinfo{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.devinfo b{font-size:13.5px}
+.devinfo span{color:var(--sub);font-size:12px}
+.devinfo code{font-size:11px;color:var(--sub);background:none;padding:0}
