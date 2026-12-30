@@ -109,6 +109,33 @@ PNG, ZIP/Office, dan JPG yang terputus dicoba disambung otomatis. Batas bawaanny
 
 Setiap pemulihan menulis `laporan.html` otomatis: ringkasan kasus, hash sumber, dan tabel semua hasil dengan thumbnail gambar, penanda tingkat keutuhan, pencarian, serta filter tingkat dan jenis. Laporan berdiri sendiri (thumbnail tertanam) sehingga bisa dibuka atau dikirim tanpa berkas lain. Buat ulang kapan saja dengan `pulih report <folder-hasil>`; lewati thumbnail dengan `--no-thumbnails`.
 
+## Android (lewat ADB)
+
+Pulih tidak membaca HP langsung (bukan block device yang bisa di-mount), jadi
+ambil dulu image mentah salah satu partisinya (misalnya `userdata`) lewat ADB,
+baru proses image itu seperti biasa:
+
+```
+tools/android_image.sh list                      # Linux/macOS
+tools/android_image.ps1 list                      # Windows
+
+tools/android_image.sh dump userdata out.img
+pulih recover out.img -o hasil/
+```
+
+Syarat: HP **milik Anda sendiri**, sudah terbuka/bisa diakses, USB debugging
+aktif, dan **sudah di-root** (`su`) - tanpa root, Android sendiri menolak
+pembacaan mentah `/dev/block`, ini bukan batasan skrip. Skrip ini hanya
+membaca (tidak root, tidak buka kunci, tidak mengubah apa pun di HP), dan
+memverifikasi hash SHA-256 di kedua sisi supaya image yang disalin terbukti
+utuh. microSD/kartu memori dari HP tidak perlu ADB sama sekali - tinggal colok
+lewat card reader, akan terdeteksi otomatis di daftar perangkat GUI.
+
+Filesystem partisi data Android biasanya ext4 (didukung penuh: undelete +
+jurnal) atau F2FS (The Sleuth Kit tidak mem-parse F2FS, jadi undelete
+berdasar metadata tidak tersedia - carving berbasis signature tetap jalan
+karena bekerja langsung di level byte, tanpa bergantung pada filesystem).
+
 ## Dukungan
 
 - **Sumber:** raw (`.dd`, `.img`), raw terpecah (`.001`, `.002`, ...), E01, block device Linux.
@@ -124,7 +151,7 @@ Setiap pemulihan menulis `laporan.html` otomatis: ringkasan kasus, hash sumber, 
 - Format selain PNG, ZIP/Office, dan JPG hanya tersambung bila pemisahnya file aktif atau blok indirect ext2/3. JPG hanya disambung dari dua bagian.
 - Data di SSD yang sudah terkena TRIM umumnya tidak terbaca lagi.
 - Hash sumber dihitung dua kali, jadi disk besar perlu waktu tambahan.
-- Pembacaan langsung dari device di Windows dan macOS belum didukung; pakai image.
+- Pembacaan langsung dari device fisik (`\\.\PhysicalDriveN`) di Windows sudah didukung lewat GUI (deteksi otomatis USB/HDD/SSD) maupun CLI; di macOS belum didukung, pakai image.
 - Sektor rusak diisi nol dan dicatat, tetapi untuk disk yang sekarat gunakan ddrescue lebih dulu.
 - Pulih belum divalidasi secara formal. Untuk perkara, bandingkan dengan alat lain dan ikuti prosedur validasi laboratorium Anda.
 
